@@ -1,6 +1,9 @@
 # Hospitality OS V1
 
 An original multi-property hospitality management MVP with a private management workspace and a public guest booking portal.
+- Admin portal live url: https://hospitalityos-admin.netlify.app
+- Booking portal live url: https://hospitalityos-booking.netlify.app
+- API portal live url (backend, via tunnel): https://valves-beer-boys-fails.trycloudflare.com/api/v1/health
 
 ## Included in V1
 
