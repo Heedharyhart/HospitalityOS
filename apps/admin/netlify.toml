@@ -1,0 +1,12 @@
+[build]
+  command = "cd ../.. && pnpm install && pnpm --filter @hospitality/admin build"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/api/v1/*"
+  to = "https://valves-beer-boys-fails.trycloudflare.com/api/v1/:splat"
+  status = 200
+  force = true

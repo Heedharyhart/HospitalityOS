@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "dev": { "cache": false, "persistent": true },
+    "prisma:generate": { "cache": false },
+    "build": { "dependsOn": ["^build", "prisma:generate"], "outputs": [".next/**", "dist/**"] },
+    "typecheck": { "dependsOn": ["^typecheck", "prisma:generate"] },
+    "lint": { "dependsOn": ["^lint"] }
+  }
+}

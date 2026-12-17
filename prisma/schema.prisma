@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum ReservationStatus {
+  DRAFT
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  SUCCEEDED
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum PaymentMethodType {
+  ONLINE
+  CASH
+  CARD_AT_PROPERTY
+  BANK_TRANSFER
+  OTHER
+}
+
+model Organisation {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  memberships OrganisationMembership[]
+  properties  Property[]
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String
+  firstName       String?
+  lastName        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  memberships     OrganisationMembership[]
+  sessions        Session[]
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime?
+  @@index([userId, expiresAt])
+}
+
+model OrganisationMembership {
+  id             String           @id @default(cuid())
+  organisationId String
+  userId         String
+  status         MembershipStatus @default(ACTIVE)
+  roleKey        String           @default("OWNER")
+  organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime         @default(now())
+  @@unique([organisationId, userId])
+  @@index([userId, status])
+}
+
+model Property {
+  id            String   @id @default(cuid())
+  organisationId String
+  name          String
+  slug          String
+  countryCode   String   @db.Char(2)
+  currencyCode  String   @db.Char(3)
+  timeZone      String
+  defaultLocale String   @default("en")
+  organisation  Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  roomTypes     RoomType[]
+  rooms         Room[]
+  guests        Guest[]
+  reservations  Reservation[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@unique([organisationId, slug])
+  @@index([organisationId])
+}
+
+model RoomType {
+  id          String   @id @default(cuid())
+  propertyId  String
+  name        String
+  description String?
+  maxGuests   Int
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  rooms       Room[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@unique([propertyId, name])
+  @@index([propertyId])
+}
+
+model Room {
+  id          String   @id @default(cuid())
+  propertyId  String
+  roomTypeId  String
+  roomNumber  String
+  floor       String?
+  isActive    Boolean  @default(true)
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  roomType    RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+  allocations ReservationRoom[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@unique([propertyId, roomNumber])
+  @@index([propertyId, roomTypeId, isActive])
+}
+
+model Guest {
+  id           String   @id @default(cuid())
+  propertyId   String
+  firstName    String
+  lastName     String
+  email        String?
+  phone        String?
+  property     Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  reservations ReservationGuest[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  @@index([propertyId, email])
+}
+
+model Reservation {
+  id              String            @id @default(cuid())
+  propertyId      String
+  reference       String            @unique
+  status          ReservationStatus @default(PENDING)
+  checkInDate     DateTime          @db.Date
+  checkOutDate    DateTime          @db.Date
+  guestCount      Int
+  currencyCode    String            @db.Char(3)
+  subtotalMinor   BigInt
+  taxMinor        BigInt            @default(0)
+  totalMinor      BigInt
+  specialRequests String?
+  property        Property          @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  rooms           ReservationRoom[]
+  guests          ReservationGuest[]
+  payments        Payment[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  @@index([propertyId, checkInDate, checkOutDate])
+  @@index([propertyId, status, createdAt])
+}
+
+model ReservationRoom {
+  id               String @id @default(cuid())
+  reservationId    String
+  roomId           String
+  nightlyRateMinor BigInt
+  reservation      Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  room             Room @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  @@unique([reservationId, roomId])
+  @@index([roomId])
+}
+
+model ReservationGuest {
+  reservationId String
+  guestId       String
+  isPrimary     Boolean @default(false)
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  guest         Guest @relation(fields: [guestId], references: [id], onDelete: Restrict)
+  @@id([reservationId, guestId])
+}
+
+model Payment {
+  id                String            @id @default(cuid())
+  reservationId     String
+  amountMinor       BigInt
+  currencyCode      String            @db.Char(3)
+  methodType        PaymentMethodType
+  status            PaymentStatus      @default(PENDING)
+  provider          String?
+  providerReference String?
+  idempotencyKey    String?            @unique
+  paidAt            DateTime?
+  reservation       Reservation        @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  @@index([reservationId, status])
+}

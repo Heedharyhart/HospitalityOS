@@ -1,0 +1,13 @@
+-- PostgreSQL cannot use a subquery in an exclusion constraint expression.
+-- V1 currently uses Serializable transactions plus an in-transaction overlap recheck.
+-- For a database-level exclusion constraint in a later hardening migration, denormalize
+-- the stay date range onto a dedicated RoomAllocation table (roomId, stay daterange,
+-- reservationId, active) and apply:
+--
+-- CREATE EXTENSION IF NOT EXISTS btree_gist;
+-- ALTER TABLE "RoomAllocation"
+-- ADD CONSTRAINT "room_allocation_no_overlap"
+-- EXCLUDE USING gist ("roomId" WITH =, "stay" WITH &&)
+-- WHERE ("active" = true);
+--
+-- Keep this file as implementation guidance; it is not an executable migration.
